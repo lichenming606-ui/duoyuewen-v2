@@ -177,9 +177,14 @@
           <label for="baseUrlInput">接口地址</label>
           <input type="text" id="baseUrlInput" />
         </div>
-        <div class="field" style="margin-bottom:0;">
+        <div class="field" style="margin-bottom:8px;">
           <label for="modelInput">模型名称</label>
-          <input type="text" id="modelInput" />
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="text" id="modelInput" flex="1" />
+            <button class="btn" id="fetchModelsBtn" type="button" style="padding:6px 10px; font-size:12px;">获取模型列表</button>
+          </div>
+          <select id="modelSelect" style="width:100%; margin-top:6px; display:none;"></select>
+          <p class="hint" id="modelHint" style="margin:4px 0 0;"></p>
         </div>
       </details>
 
@@ -196,23 +201,23 @@
     const PROVIDERS = {
       groq: {
         name: 'Groq',
-        baseUrl: 'https://api.groq.com/openai/v1/chat/completions',
-        model: 'llama-3.3-70b-versatile'
+        baseUrl: 'https://api.groq.com/openai/v1',
+        model: ''
       },
       openrouter: {
         name: 'OpenRouter',
-        baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
-        model: 'openrouter/free'
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: ''
       },
       nvidia: {
         name: 'NVIDIA NIM',
-        baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
-        model: 'meta/llama-3.3-70b-instruct'
+        baseUrl: 'https://integrate.api.nvidia.com/v1',
+        model: ''
       },
       gemini: {
         name: 'Google AI Studio',
-        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-        model: 'gemini-2.5-flash'
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+        model: ''
       }
     };
 
@@ -230,7 +235,7 @@
     function syncProviderDefaults() {
       const p = PROVIDERS[selectedProvider];
       $('baseUrlInput').value = p.baseUrl;
-      $('modelInput').value = p.model;
+      $('modelInput').value = '';
     }
 
     function renderProviders() {
@@ -249,6 +254,60 @@
         grid.appendChild(b);
       });
     }
+
+    async function fetchModelsList(baseUrl, apiKey) {
+      try {
+        const res = await fetch(baseUrl.replace(/\/chat\/completions$/, '') + '/models', {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (data.data && Array.isArray(data.data)) {
+          return data.data.map(m => m.id).filter(Boolean);
+        }
+        if (Array.isArray(data)) return data.map(m => m.id || m).filter(Boolean);
+        return [];
+      } catch { return []; }
+    }
+
+    $('fetchModelsBtn').onclick = async () => {
+      const apiKey = $('apiKeyInput').value.trim();
+      if (!apiKey) { alert('请先填写 API 密钥'); return; }
+      const p = PROVIDERS[selectedProvider];
+      if (!p) return;
+      const btn = $('fetchModelsBtn');
+      const original = btn.textContent;
+      btn.textContent = '获取中...';
+      btn.disabled = true;
+      try {
+        const models = await fetchModelsList(p.baseUrl, apiKey);
+        const select = $('modelSelect');
+        select.innerHTML = '';
+        if (models.length > 0) {
+          models.forEach(m => {
+            const o = document.createElement('option');
+            o.value = m;
+            o.textContent = m;
+            select.appendChild(o);
+          });
+          select.style.display = 'block';
+          $('modelInput').value = models[0];
+          $('modelHint').textContent = `已获取 ${models.length} 个可用模型，已自动选中第一个。如需更换，请在下拉框选择或手动填写。`;
+          $('modelHint').style.color = '#1677ff';
+        } else {
+          select.style.display = 'none';
+          $('modelHint').textContent = '未能获取模型列表，请展开高级选项手动填写控制台当前可用模型 ID。';
+          $('modelHint').style.color = '#d92d20';
+        }
+      } catch {
+        $('modelSelect').style.display = 'none';
+        $('modelHint').textContent = '获取模型失败，请展开高级选项手动填写控制台当前可用模型 ID。';
+        $('modelHint').style.color = '#d92d20';
+      } finally {
+        btn.textContent = original;
+        btn.disabled = false;
+      }
+    };
 
     function renderSwitcher() {
       const box = $('switcher');
@@ -390,12 +449,17 @@
     $('saveKeyBtn').onclick = () => {
       const apiKey = $('apiKeyInput').value.trim();
       if (!apiKey) { alert('请先填写 API 密钥'); return; }
+      const modelName = $('modelInput').value.trim();
+      if (!modelName) {
+        alert('模型名称为空，请点击“获取模型列表”或在高级选项中手动填写控制台当前可用模型 ID。');
+        return;
+      }
       const item = {
         id: String(Date.now()),
         provider: selectedProvider,
         label: $('labelInput').value.trim() || PROVIDERS[selectedProvider].name,
         baseUrl: $('baseUrlInput').value.trim() || PROVIDERS[selectedProvider].baseUrl,
-        model: $('modelInput').value.trim() || PROVIDERS[selectedProvider].model,
+        model: modelName,
         apiKey
       };
       profiles.push(item);
