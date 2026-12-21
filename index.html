@@ -284,6 +284,9 @@
         const select = $('modelSelect');
         select.innerHTML = '';
         if (models.length > 0) {
+          const GENERIC_FILTER = /whisper|orpheus|guard|safeguard/i;
+          const genericModels = models.filter(m => !GENERIC_FILTER.test(m));
+          const pick = genericModels.length > 0 ? genericModels[0] : models[0];
           models.forEach(m => {
             const o = document.createElement('option');
             o.value = m;
@@ -291,7 +294,7 @@
             select.appendChild(o);
           });
           select.style.display = 'block';
-          $('modelInput').value = models[0];
+          $('modelInput').value = pick;
           $('modelHint').textContent = `已获取 ${models.length} 个可用模型，已自动选中第一个。如需更换，请在下拉框选择或手动填写。`;
           $('modelHint').style.color = '#1677ff';
         } else {
@@ -507,8 +510,15 @@
       const aiSpan = addMessage('ai', '正在思考…');
       const aiBubble = aiSpan.parentElement;
 
+      let normalizedUrl = active.baseUrl;
+      if (!normalizedUrl.includes('/chat/completions')) {
+        if (normalizedUrl.endsWith('/v1') || normalizedUrl.endsWith('/openai/v1')) {
+          normalizedUrl += '/chat/completions';
+        }
+      }
+
       try {
-        const res = await fetch(active.baseUrl, {
+        const res = await fetch(normalizedUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
