@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>多钥问</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --text: #14171a;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --accent: #1677ff;
+      --bubble-ai: #f0f2f5;
+      --bubble-user: #1677ff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .app {
+      display: flex; flex-direction: column; height: 100dvh; max-width: 760px; margin: 0 auto;
+      background: var(--card);
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--card);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { font-weight: 700; font-size: 16px; white-space: nowrap; }
+    .switcher {
+      flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 2px 0;
+    }
+    .chip {
+      border: 1px solid var(--line); background: #fff; color: var(--text);
+      border-radius: 999px; padding: 6px 10px; font-size: 12px; white-space: nowrap; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn {
+      border: 1px solid var(--line); background: #fff; color: var(--text);
+      border-radius: 10px; padding: 8px 12px; font-size: 13px; cursor: pointer; white-space: nowrap;
+    }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .btn.danger { color: #d92d20; border-color: #fecdca; background: #fef3f2; }
+    .quick-bar {
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid var(--line);
+      background: #fafbfc;
+    }
+    .messages {
+      flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .msg { display: flex; flex-direction: column; max-width: 90%; }
+    .msg.user { align-self: flex-end; }
+    .msg.ai { align-self: flex-start; width: 100%; max-width: 94%; }
+    .bubble {
+      position: relative; border-radius: 14px; padding: 12px; line-height: 1.6; font-size: 14px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .msg.user .bubble { background: var(--bubble-user); color: #fff; }
+    .msg.ai .bubble { background: var(--bubble-ai); color: var(--text); padding-top: 34px; }
+    .copy-btn {
+      position: absolute; top: 6px; right: 6px;
+      border: 1px solid var(--line); background: #fff; color: var(--text);
+      border-radius: 8px; padding: 4px 9px; font-size: 12px; cursor: pointer;
+    }
+    .files-preview {
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px 0;
+    }
+    .file-card {
+      position: relative; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 10px;
+      padding: 6px 26px 6px 8px; background: #f9fafb; font-size: 12px; max-width: 180px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .file-card button {
+      position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+      border: none; background: transparent; color: #667085; font-size: 15px; cursor: pointer;
+    }
+    .composer {
+      display: flex; align-items: flex-end; gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line); background: var(--card);
+    }
+    textarea.input {
+      flex: 1; resize: none; min-height: 42px; max-height: 130px;
+      border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+      font-size: 15px; font-family: inherit; outline: none;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(16, 24, 40, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 500px; max-height: 90dvh; overflow-y: auto;
+      background: #fff; border-radius: 16px; padding: 18px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .field input, .field select {
+      width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    }
+    .provider-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .provider-btn {
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: #fff;
+      font-size: 13px; cursor: pointer; text-align: left;
+    }
+    .provider-btn.active { border-color: var(--accent); background: #eff6ff; color: var(--accent); font-weight: 600; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+    .links a { font-size: 12px; color: var(--accent); text-decoration: none; border: 1px solid #d1e9ff; padding: 4px 8px; border-radius: 8px; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    details { margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    summary { font-size: 13px; color: var(--muted); cursor: pointer; }
+    .saved-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">多钥问</div>
+      <div class="switcher" id="switcher"></div>
+      <button class="btn" id="openSettingsBtn" type="button">设置</button>
+    </header>
+
+    <div class="quick-bar" id="quickBar">
+      <button class="chip" data-prompt="总结这段文档的核心要点：" type="button">总结文档</button>
+      <button class="chip" data-prompt="请详细分析这张图片的内容与细节：" type="button">分析图片</button>
+      <button class="chip" data-prompt="请润色下面这段中文文案，使其更自然简洁：" type="button">润色文案</button>
+      <button class="chip" data-prompt="用通俗语言解释这个概念：" type="button">解释概念</button>
+    </div>
+
+    <main class="messages" id="messages"></main>
+
+    <div class="files-preview" id="filesPreview"></div>
+    <form class="composer" id="composer">
+      <input type="file" id="fileInput" multiple accept="image/*,.pdf,.txt,.md,.doc,.docx,video/mp4,video/webm" hidden />
+      <button class="btn" id="uploadBtn" type="button">+</button>
+      <textarea class="input" id="promptInput" rows="1" placeholder="输入问题，可附带图片、文档或视频…"></textarea>
+      <button class="btn primary" id="sendBtn" type="submit">发送</button>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="keyModal">
+    <div class="modal">
+      <h3 style="margin:0 0 6px;" id="modalTitle">欢迎使用多钥问</h3>
+      <p class="hint" id="modalDesc" style="margin:0 0 12px;">
+        请先选择服务商并填写至少一组 API 密钥后才能开始使用。接口地址与模型名称已自动匹配，无需手动填写。
+      </p>
+
+      <div class="provider-grid" id="providerGrid"></div>
+
+      <div class="links">
+        <a href="https://aistudio.google.com/" target="_blank" rel="noopener">Google AI Studio</a>
+        <a href="https://console.groq.com/" target="_blank" rel="noopener">Groq</a>
+        <a href="https://build.nvidia.com/" target="_blank" rel="noopener">NVIDIA NIM</a>
+        <a href="https://openrouter.ai/" target="_blank" rel="noopener">OpenRouter</a>
+      </div>
+      <p class="hint">各平台免费额度、注册要求及是否需绑卡以官方页面为准；密钥仅保存在本地浏览器。</p>
+
+      <div class="field">
+        <label for="apiKeyInput">API 密钥（必填）</label>
+        <input type="password" id="apiKeyInput" placeholder="粘贴你的密钥，例如 gsk_..." autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="labelInput">备注名称（可选）</label>
+        <input type="text" id="labelInput" placeholder="例如：主力号 / 备用号" />
+      </div>
+
+      <details>
+        <summary>高级选项（可选覆盖地址与模型）</summary>
+        <div class="field" style="margin-top:10px;">
+          <label for="baseUrlInput">接口地址</label>
+          <input type="text" id="baseUrlInput" />
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="modelInput">模型名称</label>
+          <input type="text" id="modelInput" />
+        </div>
+      </details>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" id="closeModalBtn" type="button">关闭</button>
+        <button class="btn primary" id="saveKeyBtn" type="button">保存并开始使用</button>
+      </div>
+
+      <div id="savedListWrap" style="margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const PROVIDERS = {
+      groq: {
+        name: 'Groq',
+        baseUrl: 'https://api.groq.com/openai/v1/chat/completions',
+        model: 'llama-3.3-70b-versatile'
+      },
+      openrouter: {
+        name: 'OpenRouter',
+        baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+        model: 'openrouter/free'
+      },
+      nvidia: {
+        name: 'NVIDIA NIM',
+        baseUrl: 'https://integrate.api.nvidia.com/v1/chat/completions',
+        model: 'meta/llama-3.3-70b-instruct'
+      },
+      gemini: {
+        name: 'Google AI Studio',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+        model: 'gemini-2.5-flash'
+      }
+    };
+
+    const STORAGE_KEY = 'duoyuewen_profiles_v1';
+    const ACTIVE_KEY = 'duoyuewen_active_v1';
+
+    let profiles = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let activeId = localStorage.getItem(ACTIVE_KEY) || (profiles[0]?.id ?? '');
+    let selectedProvider = 'groq';
+    let attachedFiles = [];
+    let mustLock = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function syncProviderDefaults() {
+      const p = PROVIDERS[selectedProvider];
+      $('baseUrlInput').value = p.baseUrl;
+      $('modelInput').value = p.model;
+    }
+
+    function renderProviders() {
+      const grid = $('providerGrid');
+      grid.innerHTML = '';
+      Object.entries(PROVIDERS).forEach(([key, p]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'provider-btn' + (key === selectedProvider ? ' active' : '');
+        b.textContent = p.name;
+        b.onclick = () => {
+          selectedProvider = key;
+          syncProviderDefaults();
+          renderProviders();
+        };
+        grid.appendChild(b);
+      });
+    }
+
+    function renderSwitcher() {
+      const box = $('switcher');
+      box.innerHTML = '';
+      profiles.forEach((p) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip' + (p.id === activeId ? ' active' : '');
+        chip.textContent = p.label || `${PROVIDERS[p.provider]?.name || p.provider} · ${p.model}`;
+        chip.onclick = () => {
+          activeId = p.id;
+          localStorage.setItem(ACTIVE_KEY, activeId);
+          renderSwitcher();
+        };
+        box.appendChild(chip);
+      });
+    }
+
+    function renderSavedList() {
+      const wrap = $('savedListWrap');
+      if (!profiles.length) { wrap.innerHTML = ''; return; }
+      wrap.innerHTML = '<div class="hint" style="margin-bottom:6px;">已保存的密钥组：</div>';
+      profiles.forEach((p) => {
+        const row = document.createElement('div');
+        row.className = 'saved-item';
+        const info = document.createElement('div');
+        info.innerHTML = `<strong>${p.label || PROVIDERS[p.provider]?.name || p.provider}</strong><br><span class="hint">${p.model}</span>`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn danger';
+        del.textContent = '删除';
+        del.onclick = () => {
+          profiles = profiles.filter((x) => x.id !== p.id);
+          if (activeId === p.id) activeId = profiles[0]?.id || '';
+          persistProfiles();
+          renderSavedList();
+          renderSwitcher();
+          checkLock();
+        };
+        row.append(info, del);
+        wrap.appendChild(row);
+      });
+    }
+
+    function persistProfiles() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profiles));
+      localStorage.setItem(ACTIVE_KEY, activeId);
+    }
+
+    function openModal(lockMode) {
+      mustLock = lockMode;
+      $('modalTitle').textContent = lockMode ? '欢迎使用多钥问' : '多组密钥与模型设置';
+      $('closeModalBtn').style.display = lockMode ? 'none' : 'inline-block';
+      $('apiKeyInput').value = '';
+      $('labelInput').value = '';
+      renderProviders();
+      syncProviderDefaults();
+      renderSavedList();
+      $('keyModal').classList.add('open');
+    }
+
+    function closeModal() {
+      if (mustLock && !profiles.length) return;
+      $('keyModal').classList.remove('open');
+    }
+
+    function checkLock() {
+      if (!profiles.length) openModal(true);
+      else { mustLock = false; $('keyModal').classList.remove('open'); }
+    }
+
+    function addMessage(role, text) {
+      const wrap = document.createElement('div');
+      wrap.className = `msg ${role}`;
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+
+      if (role === 'ai') {
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = '复制';
+        copyBtn.onclick = async () => {
+          const content = bubble.dataset.raw || text;
+          try {
+            await navigator.clipboard.writeText(content);
+            copyBtn.textContent = '已复制 ✓';
+            setTimeout(() => { copyBtn.textContent = '复制'; }, 2000);
+          } catch {
+            copyBtn.textContent = '复制失败';
+            setTimeout(() => { copyBtn.textContent = '复制'; }, 2000);
+          }
+        };
+        bubble.appendChild(copyBtn);
+      }
+
+      const span = document.createElement('span');
+      span.textContent = text;
+      bubble.dataset.raw = text;
+      bubble.appendChild(span);
+      wrap.appendChild(bubble);
+      $('messages').appendChild(wrap);
+      $('messages').scrollTop = $('messages').scrollHeight;
+      return span;
+    }
+
+    function renderFiles() {
+      const box = $('filesPreview');
+      box.innerHTML = '';
+      attachedFiles.forEach((f, idx) => {
+        const card = document.createElement('div');
+        card.className = 'file-card';
+        card.textContent = f.name;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = '×';
+        del.onclick = () => { attachedFiles.splice(idx, 1); renderFiles(); };
+        card.appendChild(del);
+        box.appendChild(card);
+      });
+    }
+
+    $('openSettingsBtn').onclick = () => openModal(false);
+    $('closeModalBtn').onclick = closeModal;
+    $('uploadBtn').onclick = () => $('fileInput').click();
+    $('fileInput').onchange = (e) => {
+      attachedFiles.push(...Array.from(e.target.files || []));
+      e.target.value = '';
+      renderFiles();
+    };
+
+    $('quickBar').onclick = (e) => {
+      const btn = e.target.closest('[data-prompt]');
+      if (!btn) return;
+      $('promptInput').value = btn.dataset.prompt;
+      $('promptInput').focus();
+    };
+
+    $('saveKeyBtn').onclick = () => {
+      const apiKey = $('apiKeyInput').value.trim();
+      if (!apiKey) { alert('请先填写 API 密钥'); return; }
+      const item = {
+        id: String(Date.now()),
+        provider: selectedProvider,
+        label: $('labelInput').value.trim() || PROVIDERS[selectedProvider].name,
+        baseUrl: $('baseUrlInput').value.trim() || PROVIDERS[selectedProvider].baseUrl,
+        model: $('modelInput').value.trim() || PROVIDERS[selectedProvider].model,
+        apiKey
+      };
+      profiles.push(item);
+      activeId = item.id;
+      persistProfiles();
+      renderSwitcher();
+      renderSavedList();
+      checkLock();
+    };
+
+    $('composer').onsubmit = async (e) => {
+      e.preventDefault();
+      const active = profiles.find((p) => p.id === activeId) || profiles[0];
+      if (!active) { openModal(true); return; }
+
+      const text = $('promptInput').value.trim();
+      if (!text && !attachedFiles.length) return;
+
+      const fileNames = attachedFiles.map((f) => f.name);
+      const userSummary = fileNames.length ? `${text || '请处理附件'}\n[附件：${fileNames.join('、')}]` : text;
+      addMessage('user', userSummary);
+
+      const contentParts = [];
+      if (text) contentParts.push({ type: 'text', text });
+      for (const f of attachedFiles) {
+        if (f.type.startsWith('image/')) {
+          const dataUrl = await new Promise((res) => {
+            const r = new FileReader();
+            r.onload = () => res(r.result);
+            r.readAsDataURL(f);
+          });
+          contentParts.push({ type: 'image_url', image_url: { url: dataUrl } });
+        } else if (/\.(txt|md)$/i.test(f.name)) {
+          const txt = await f.text();
+          contentParts.push({ type: 'text', text: `[文档 ${f.name}]\n${txt.slice(0, 8000)}` });
+        } else {
+          contentParts.push({ type: 'text', text: `[已上传文件：${f.name}，大小 ${(f.size / 1024).toFixed(1)} KB]` });
+        }
+      }
+
+      $('promptInput').value = '';
+      attachedFiles = [];
+      renderFiles();
+
+      const aiSpan = addMessage('ai', '正在思考…');
+      const aiBubble = aiSpan.parentElement;
+
+      try {
+        const res = await fetch(active.baseUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${active.apiKey}`
+          },
+          body: JSON.stringify({
+            model: active.model,
+            messages: [{ role: 'user', content: contentParts.length === 1 && contentParts[0].type === 'text' ? text : contentParts }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `请求失败 (${res.status})`);
+        const reply = data?.choices?.[0]?.message?.content || '未返回文本内容';
+        aiSpan.textContent = reply;
+        aiBubble.dataset.raw = reply;
+      } catch (err) {
+        const errText = `请求出错：${err.message || err}`;
+        aiSpan.textContent = errText;
+        aiBubble.dataset.raw = errText;
+      }
+    };
+
+    renderSwitcher();
+    checkLock();
+  </script>
+</body>
+</html>
